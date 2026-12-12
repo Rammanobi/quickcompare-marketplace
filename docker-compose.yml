@@ -1,0 +1,22 @@
+# Local development database. Production uses Supabase Postgres.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: qcommerce-db
+    environment:
+      POSTGRES_USER: qc
+      POSTGRES_PASSWORD: qc
+      POSTGRES_DB: qcommerce
+    ports:
+      - "5433:5432"
+    volumes:
+      - qc_pgdata:/var/lib/postgresql/data
+      - ./backend/scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qc -d qcommerce"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  qc_pgdata:
