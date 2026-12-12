@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuickCompare + Marketplace</title><style>
+:root{--bg:#fff;--fg:#1f2328;--mut:#59636e;--bd:#d1d9e0;--zebra:#f6f8fa;--code:#f6f8fa;--link:#0969da;--acc:#0969da}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#9198a1;--bd:#3d444d;--zebra:#151b23;--code:#161b22;--link:#4493f8;--acc:#4493f8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.layout{max-width:980px;margin:0 auto;padding:24px 20px 64px}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+h1,h2,h3,h4{line-height:1.25;margin:1.6em 0 .6em;scroll-margin-top:16px}
+h1{font-size:2.1em;border-bottom:1px solid var(--bd);padding-bottom:.3em;margin-top:0}
+h2{font-size:1.5em;border-bottom:1px solid var(--bd);padding-bottom:.3em}
+h3{font-size:1.2em}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border:1px solid var(--bd);border-radius:8px;margin:16px 0 24px;padding:6px 14px;max-height:40vh;overflow:auto;font-size:.88em}
+nav.toc summary{cursor:pointer;font-weight:600;padding:4px 0}
+nav.toc ul{list-style:none;margin:6px 0;padding:0}
+nav.toc li.l3{padding-left:1.4em}
+nav.toc li{padding:1px 0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;width:max-content;min-width:100%}
+th,td{border:1px solid var(--bd);padding:6px 12px;text-align:left;vertical-align:top}
+th{background:var(--zebra);font-weight:600}
+tbody tr:nth-child(even){background:var(--zebra)}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.88em;background:var(--code);padding:.15em .4em;border-radius:5px}
+pre{background:var(--code);border:1px solid var(--bd);border-radius:8px;padding:14px 16px;overflow:auto;line-height:1.45}
+pre code{background:none;padding:0;font-size:.85em}
+pre.mermaid{background:transparent;text-align:center;font-family:inherit}
+blockquote{margin:1em 0;padding:0 1em;color:var(--mut);border-left:4px solid var(--bd)}
+img{max-width:100%}hr{border:0;border-top:1px solid var(--bd);margin:2em 0}
+</style></head>
+<body><div class="layout">
+<nav class="toc"><details open><summary>Table of contents</summary><ul><li class="l2"><a href="#1-what-it-does">1. What it does</a></li><li class="l3"><a href="#task-1-price-comparison">Task 1: price comparison</a></li><li class="l3"><a href="#task-2-marketplace">Task 2: marketplace</a></li><li class="l3"><a href="#task-3-backend-and-database">Task 3: backend and database</a></li><li class="l2"><a href="#2-architecture">2. Architecture</a></li><li class="l2"><a href="#3-data-extraction-blinkit-zepto">3. Data extraction (Blinkit / Zepto)</a></li><li class="l3"><a href="#multiple-pincodes">Multiple pincodes</a></li><li class="l2"><a href="#3a-where-ai-fits-in-data-collection-design">3a. Where AI fits in data collection (design)</a></li><li class="l2"><a href="#3b-data-flows">3b. Data flows</a></li><li class="l3"><a href="#price-refresh-every-15-minutes">Price refresh (every 15 minutes)</a></li><li class="l3"><a href="#shopper-search">Shopper search</a></li><li class="l3"><a href="#checkout-one-database-transaction">Checkout (one database transaction)</a></li><li class="l3"><a href="#vendor-sub-order-lifecycle">Vendor sub-order lifecycle</a></li><li class="l2"><a href="#3c-tech-stack-and-why">3c. Tech stack and why</a></li><li class="l2"><a href="#4-data-model">4. Data model</a></li><li class="l2"><a href="#5-api">5. API</a></li><li class="l2"><a href="#6-run-it-locally">6. Run it locally</a></li><li class="l3"><a href="#demo-accounts-seed-data">Demo accounts (seed data)</a></li><li class="l2"><a href="#7-tests">7. Tests</a></li><li class="l2"><a href="#8-deployment">8. Deployment</a></li><li class="l3"><a href="#environment-variables-and-secrets">Environment variables and secrets</a></li><li class="l2"><a href="#9-how-ai-was-used-task-4">9. How AI was used (Task 4)</a></li><li class="l2"><a href="#10-production-design-explained-not-built-in-this-version">10. Production design (explained, not built in this version)</a></li></ul></details></nav>
+<h1 id="quickcompare-marketplace">QuickCompare + Marketplace</h1>
+<p>A quick-commerce <strong>price comparator</strong> (Blinkit, Zepto, Instamart, compared <strong>per pincode</strong>) and a <strong>multi-vendor grocery marketplace</strong> (customer, vendor, admin), sharing one FastAPI backend and one PostgreSQL database.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frontend</td>
+<td>Next.js (App Router) · TypeScript · Tailwind CSS</td>
+</tr>
+<tr>
+<td>Backend</td>
+<td>Python 3.11 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>PostgreSQL 16 (Supabase in production, Docker locally) with <code>pg_trgm</code></td>
+</tr>
+<tr>
+<td>Data collection</td>
+<td>httpx (async requests) · BeautifulSoup · Playwright (only where permitted) · rapidfuzz matching</td>
+</tr>
+<tr>
+<td>Scheduling</td>
+<td>APScheduler locally · <strong>GitHub Actions cron every 15 min</strong> in production</td>
+</tr>
+<tr>
+<td>Auth</td>
+<td>JWT bearer tokens + role-based access (customer / vendor / admin)</td>
+</tr>
+<tr>
+<td>CI</td>
+<td>GitHub Actions: ruff, migrations, pytest, Next.js lint + build</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="1-what-it-does">1. What it does</h2>
+<h3 id="task-1-price-comparison">Task 1: price comparison</h3>
+<ul>
+<li>Search a grocery item ("amul milk") and pick a <strong>pincode</strong>. See every platform's price, MRP, discount, stock, delivery ETA, unit price and <strong>last-updated time</strong>.</li>
+<li>The <strong>cheapest in-stock</strong> offer is highlighted. Out-of-stock offers are never marked lowest, and prices older than 30 minutes get a <strong>Stale</strong> badge.</li>
+<li>Filter by platform, sort by price, unit price or savings, and show in-stock items only.</li>
+</ul>
+<h3 id="task-2-marketplace">Task 2: marketplace</h3>
+<ul>
+<li><strong>Customer:</strong> browse, search, filter by category or price, cart, checkout (mock payment), order history with per-vendor status.</li>
+<li><strong>Vendor:</strong> register (starts <em>pending</em>), product CRUD, price and inventory, see own orders, move status pending → accepted → shipped → delivered.</li>
+<li><strong>Admin:</strong> approve or reject vendors, manage categories (with commission rates) and products, see all orders, run settlements, and watch data health (scrape runs).</li>
+<li><strong>Bonus:</strong><ul>
+<li><strong>Vendor-wise order splitting:</strong> one order becomes one sub-order per vendor.</li>
+<li><strong>Commission per item:</strong> vendor override, otherwise the category rate, otherwise the default, with the rate snapshotted at order time.</li>
+<li><strong>GST on commission</strong>, <strong>payout per vendor</strong>, and a <strong>settlement</strong> step.</li>
+</ul>
+</li>
+</ul>
+<h3 id="task-3-backend-and-database">Task 3: backend and database</h3>
+<ul>
+<li>11 required entities plus supporting tables (see <a href="#4-data-model">Data model</a>).</li>
+<li>REST + CRUD, foreign keys and CHECK constraints, JWT + RBAC, Pydantic validation, and a single error format:
+  <code>json
+  {"error": {"code": "OUT_OF_STOCK", "message": "Only 2 left of Tata Salt 1kg", "details": {}}}</code></li>
+</ul>
+<hr />
+<h2 id="2-architecture">2. Architecture</h2>
+<pre class="mermaid">flowchart LR
+  U[Shopper / Vendor / Admin] --&gt;|HTTPS| W[Next.js on Vercel]
+  W --&gt;|REST /api/v1 + JWT| A[FastAPI on Render]
+  A --&gt;|SQL| D[(PostgreSQL · Supabase)]
+  C[GitHub Actions cron&lt;br/&gt;every 15 min] --&gt;|python -m app.jobs.refresh| P
+  subgraph P[Collection pipeline]
+    direction LR
+    F[fetch via adapter] --&gt; R[parse] --&gt; N[normalise] --&gt; M[match] --&gt; S[append snapshot]
+  end
+  P --&gt;|writes product_prices| D
+  P -.-&gt;|seed · fixtures · permitted sources| X[Data sources]</pre>
+<p><strong>Key decision: no request ever scrapes a website.</strong></p>
+<ul>
+<li>Collection runs on a schedule and appends <strong>timestamped snapshots</strong>. Search only reads Postgres.</li>
+<li>So user latency never depends on a third-party site, and a blocked source can't break the site.</li>
+<li>If a source fails, the last known price is shown with its real age, plus a "Stale" badge after 30 minutes.</li>
+</ul>
+<p>The full design write-ups (with the 3–4 day "production" version) are in <a href="https://github.com/Rammanobi/quickcompare-marketplace/tree/main/architecture"><code>architecture/</code></a>.</p>
+<hr />
+<h2 id="3-data-extraction-blinkit-zepto">3. Data extraction (Blinkit / Zepto)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>How</th>
+<th>Status in this repo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>seed</code></td>
+<td>The brief's sample prices, for 3 platforms × 2 pincodes, with small per-cycle jitter so timestamps move</td>
+<td><strong>On</strong>: this is what the 15-min cycle runs</td>
+</tr>
+<tr>
+<td><code>fixture</code></td>
+<td><strong>BeautifulSoup</strong> parses saved, synthetic HTML pages, both JSON-LD <code>ItemList</code> and CSS-selector product cards, across <strong>2 pages (pagination)</strong></td>
+<td>Built and tested (<code>tests/test_pipeline.py</code>); not in the scheduled cycle</td>
+</tr>
+<tr>
+<td><code>feed</code> / <code>public_html</code></td>
+<td><strong>httpx</strong>, honest User-Agent, timeout, retry with exponential backoff on 429/5xx honouring <code>Retry-After</code>; 403 or a challenge page means stop</td>
+<td>Implemented, <strong>disabled</strong></td>
+</tr>
+<tr>
+<td><code>browser</code></td>
+<td><strong>Playwright</strong> headless Chromium for JS-rendered pages, setting the delivery location like a user</td>
+<td>Example only, <strong>disabled</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>How the pipeline works (<a href="https://github.com/Rammanobi/quickcompare-marketplace/tree/main/backend/app/comparator"><code>backend/app/comparator</code></a>):</p>
+<ol>
+<li><strong>Work units:</strong> platform × pincode × search term. Each unit is one search page (20–40 items), so 15 requests cover 5 products on 3 platforms.</li>
+<li><strong>Policy gate</strong> (<a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/backend/app/comparator/policy.py"><code>policy.py</code></a>): is the platform enabled, is the mode allowed, does robots.txt allow it. Then a per-platform <strong>token-bucket rate limit</strong> (1 request every 2 s).</li>
+<li><strong>Errors:</strong><ul>
+<li>429 or 5xx: retry with backoff.</li>
+<li>403, a CAPTCHA or a Cloudflare challenge: raise <code>Blocked</code>, open the <strong>circuit breaker</strong> for 30 min and stop that platform.</li>
+<li>Layout change: raise <code>ParseError</code>, save the payload to <code>backend/var/samples/</code> and keep the old prices.</li>
+</ul>
+</li>
+<li><strong>Normalise:</strong> brand aliases (Aashirwad → aashirvaad), quantity regex converted to base units (5 kg → 5000 g), noise words removed, unit price per 100 g/ml.</li>
+<li><strong>Match</strong> (<a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/backend/app/comparator/matcher.py"><code>matcher.py</code></a>):<ul>
+<li>Score = 0.40·name (rapidfuzz <code>token_set_ratio</code>) + 0.20·brand + 0.25·quantity + 0.10·variant + 0.05·category.</li>
+<li><strong>Hard gates:</strong> a brand conflict, or quantities more than 2% apart, means no match.</li>
+<li><strong>Bands:</strong> a score of 0.88 or more auto-links; 0.70–0.88 goes to admin review; below 0.70 creates a new product.</li>
+<li>Worked example: "Tata Salt Iodised 1 kg" (Blinkit) and "Tata Salt 1kg" (Zepto) score <strong>0.944</strong>, so they auto-match.</li>
+</ul>
+</li>
+<li><strong>Store:</strong> upsert <code>platform_products</code>, then <strong>append</strong> a <code>product_prices</code> row (pincode, price, MRP, stock, ETA, <code>scraped_at</code>), plus a <code>scrape_runs</code> audit row.</li>
+</ol>
+<p><strong>Compliance stance.</strong> Blinkit and Zepto use Cloudflare, JavaScript rendering and CAPTCHAs.</p>
+<ul>
+<li>We <strong>do not</strong> solve CAPTCHAs, rotate proxies, use stealth plugins or spoof location.</li>
+<li>A block is a signal to stop and back off.</li>
+<li>Live adapters stay disabled unless robots.txt and the ToS allow them, or a partner feed exists. Partner or affiliate feeds are the real production answer.</li>
+</ul>
+<h3 id="multiple-pincodes">Multiple pincodes</h3>
+<p>Quick-commerce prices and stock belong to a <strong>dark store</strong>, and each pincode is served by one. So every snapshot carries a <code>pincode</code>, and search takes <code>?pincode=</code>. The demo tracks 560001 and 560103. At 560103 the prices differ and Blinkit milk is out of stock.</p>
+<p>At national scale (about 19k pincodes) we would:</p>
+<ul>
+<li><strong>group pincodes by dark store</strong>,</li>
+<li>refresh only <strong>active</strong> pincodes,</li>
+<li>refresh <strong>popular items more often</strong>,</li>
+<li>refresh <strong>on demand</strong> for a new pincode, showing stale data meanwhile.</li>
+</ul>
+<hr />
+<h2 id="3a-where-ai-fits-in-data-collection-design">3a. Where AI fits in data collection (design)</h2>
+<blockquote>
+<p><strong>Status:</strong> this section is a <strong>design proposal</strong> for the next iteration. The deterministic pipeline above is built and tested. The AI helpers below are <strong>not built yet</strong>.</p>
+</blockquote>
+<p>We compared three ways to collect prices:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Classic pipeline</strong> (built)</th>
+<th><strong>LLM computer use</strong> (Claude API, screenshots + clicks)</th>
+<th><strong>Claude in Chrome / browser MCP</strong> (a person's own Chrome)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Speed</td>
+<td>ms–s per page</td>
+<td>Several seconds <strong>per action</strong></td>
+<td>Same, and one desktop only</td>
+</tr>
+<tr>
+<td>Cost at 30 pages × 96 runs/day</td>
+<td>~free</td>
+<td>High: a model call with a screenshot per step</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Same output every time</td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>Runs as a 15-min server job</td>
+<td>✅</td>
+<td>⚠️ needs a sandboxed VM</td>
+<td>❌ needs a live desktop session</td>
+</tr>
+<tr>
+<td>Gets past Cloudflare / CAPTCHA</td>
+<td>No (by design)</td>
+<td><strong>No</strong>: it is still automated traffic, and the model won't solve CAPTCHAs</td>
+<td><strong>No</strong>, and it would risk the person's own accounts</td>
+</tr>
+<tr>
+<td>Survives a layout change</td>
+<td>❌ raises <code>ParseError</code></td>
+<td>✅ reads pages like a human</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Best role</strong></td>
+<td><strong>The collector</strong></td>
+<td><strong>Repairing a broken parser, exploring a new site</strong></td>
+<td><strong>Developer research while building an adapter</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Decision: a deterministic pipeline with AI helpers.</strong> The classic pipeline does the high-volume work. An LLM is used only where judgement matters and volume is low. AI never bypasses access controls, and the same ToS and robots.txt rules apply whether code or AI does the fetching.</p>
+<pre class="mermaid">flowchart TD
+  S[Scheduler · every 15 min] --&gt; G{Policy gate&lt;br/&gt;allowed? rate limit? circuit closed?}
+  G -- no --&gt; K[Skip · keep last price · Stale badge]
+  G -- yes --&gt; F[Adapter fetch&lt;br/&gt;httpx / BeautifulSoup / Playwright]
+  F --&gt;|403 · CAPTCHA| B[Stop platform 30 min&lt;br/&gt;alert admin · never evade]
+  F --&gt; P{Parser OK?}
+  P -- yes --&gt; N[Normalise] --&gt; M{Match score}
+  P -- &quot;ParseError (layout changed)&quot; --&gt; AI1[&quot;AI helper 1: Claude API reads the saved HTML as text&lt;br/&gt;→ listings as strict JSON + suggested new selectors&quot;]
+  AI1 --&gt; V{Schema valid and&lt;br/&gt;sane prices?}
+  V -- yes --&gt; N
+  V -- no --&gt; Q1[Saved sample → developer fixes the adapter]
+  AI1 -.-&gt;|selector suggestion| DEV[Developer reviews the PR]
+  M -- &quot;≥ 0.88&quot; --&gt; W[(Append price snapshot)]
+  M -- &quot;&lt; 0.70&quot; --&gt; NEW[New canonical product] --&gt; W
+  M -- &quot;0.70–0.88&quot; --&gt; AI2[&quot;AI helper 2: Claude same-product check&lt;br/&gt;cannot override the brand/quantity hard gates&quot;]
+  AI2 -- &quot;SAME, confidence ≥ 0.8&quot; --&gt; W
+  AI2 -- unsure --&gt; Q2[Admin review queue]
+  R[&quot;AI helper 3 (offline, by a person): Claude in Chrome /&lt;br/&gt;computer use explores a new platform&#x27;s public pages&lt;br/&gt;and drafts a new adapter + fixtures&quot;] -.-&gt; F</pre>
+<p><strong>Guardrails for every AI step:</strong></p>
+<ul>
+<li>Text in, JSON out against a Pydantic schema.</li>
+<li>Prices sanity-checked against the last snapshot (e.g. reject a change of more than 50%).</li>
+<li>A daily token budget.</li>
+<li>Every AI decision logged with <code>match_method = "llm"</code> for audit.</li>
+<li>The model never sees credentials, and its output never runs as code.</li>
+</ul>
+<p><strong>Interview line:</strong> <em>"AI goes where it adds judgement, not cost: the classic pipeline collects, Claude repairs and breaks ties, and nothing bypasses protections."</em></p>
+<hr />
+<h2 id="3b-data-flows">3b. Data flows</h2>
+<h3 id="price-refresh-every-15-minutes">Price refresh (every 15 minutes)</h3>
+<pre class="mermaid">sequenceDiagram
+  autonumber
+  participant GH as GitHub Actions cron
+  participant PL as Pipeline (app.jobs.refresh)
+  participant AD as Source adapter
+  participant DB as Postgres (Supabase)
+  GH-&gt;&gt;PL: run one cycle
+  loop each platform × pincode × term
+    PL-&gt;&gt;PL: policy gate + token bucket (1 req / 2 s)
+    PL-&gt;&gt;AD: fetch(term, pincode, page)
+    AD--&gt;&gt;PL: RawPage (has_next)
+    PL-&gt;&gt;PL: parse → normalise → match
+    PL-&gt;&gt;DB: upsert platform_product, append product_prices row
+  end
+  PL-&gt;&gt;DB: scrape_runs row (ok / partial / blocked / skipped)</pre>
+<h3 id="shopper-search">Shopper search</h3>
+<pre class="mermaid">sequenceDiagram
+  autonumber
+  participant U as Browser (Next.js)
+  participant API as FastAPI /compare/search
+  participant DB as Postgres
+  U-&gt;&gt;API: GET ?q=milk&amp;pincode=560103&amp;sort=price
+  API-&gt;&gt;DB: fuzzy match canonical products (ILIKE / pg_trgm)
+  API-&gt;&gt;DB: latest snapshot per listing for that pincode (DISTINCT ON)
+  API-&gt;&gt;API: is_lowest (cheapest in stock), discount %, unit price, is_stale
+  API--&gt;&gt;U: results + data_freshness
+  U-&gt;&gt;U: table with Lowest / Stale / Out-of-stock badges</pre>
+<h3 id="checkout-one-database-transaction">Checkout (one database transaction)</h3>
+<pre class="mermaid">sequenceDiagram
+  autonumber
+  participant C as Customer
+  participant API as FastAPI /checkout
+  participant DB as Postgres
+  C-&gt;&gt;API: POST shipping_address, payment_method=mock
+  API-&gt;&gt;DB: SELECT inventory ... FOR UPDATE (ordered by product_id)
+  alt any line short or unavailable
+    API--&gt;&gt;C: 409 OUT_OF_STOCK / PRODUCT_UNAVAILABLE (nothing changed)
+  else all good
+    API-&gt;&gt;DB: decrement stock
+    API-&gt;&gt;DB: insert order + one vendor_order per vendor + order_items (snapshots)
+    API-&gt;&gt;DB: payment (mock, captured) + commission per item
+    API-&gt;&gt;DB: vendor_order totals: commission, GST once, payout
+    API-&gt;&gt;DB: clear cart · COMMIT
+    API--&gt;&gt;C: 201 order with vendor sub-orders
+  end</pre>
+<h3 id="vendor-sub-order-lifecycle">Vendor sub-order lifecycle</h3>
+<pre class="mermaid">stateDiagram-v2
+  [*] --&gt; pending
+  pending --&gt; accepted
+  pending --&gt; cancelled: restores stock
+  accepted --&gt; shipped
+  accepted --&gt; cancelled: restores stock
+  shipped --&gt; delivered
+  delivered --&gt; [*]: due for settlement</pre>
+<hr />
+<h2 id="3c-tech-stack-and-why">3c. Tech stack and why</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Choice</th>
+<th>Why</th>
+<th>Brief preferred?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Web</td>
+<td>Next.js + TypeScript + Tailwind</td>
+<td>React per the brief; typed API client; fast to build clean tables</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>API</td>
+<td>FastAPI + Pydantic v2</td>
+<td>Async, automatic OpenAPI <code>/docs</code>, same language as the scrapers</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>ORM / migrations</td>
+<td>SQLAlchemy 2 + Alembic</td>
+<td>Explicit relationships, row locks, versioned schema</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>PostgreSQL 16 / Supabase</td>
+<td>Transactions + <code>FOR UPDATE</code>, exact <code>NUMERIC</code> money, <code>pg_trgm</code> fuzzy search</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Collection</td>
+<td>httpx · BeautifulSoup · Playwright</td>
+<td>The tools the brief lists; Playwright only where permitted</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Matching</td>
+<td>rapidfuzz + rules (Claude as tie-break, designed)</td>
+<td>Explainable, deterministic score</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Scheduling</td>
+<td>APScheduler (local) · GitHub Actions cron (prod)</td>
+<td>Free, logged, works while the free-tier API sleeps</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Auth</td>
+<td>JWT + role dependencies</td>
+<td>Same mechanism for web and a future mobile app</td>
+<td>—</td>
+</tr>
+<tr>
+<td>AI tooling</td>
+<td>Claude Code (Opus plans and reviews, Sonnet builds)</td>
+<td>Task 4</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>CI / hosting</td>
+<td>GitHub Actions · Render · Vercel · Supabase</td>
+<td>Free tiers, deploy from Git</td>
+<td>partly</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="4-data-model">4. Data model</h2>
+<pre class="mermaid">erDiagram
+  users ||--o| vendors : &quot;is&quot;
+  users ||--o{ orders : places
+  users ||--o| carts : has
+  carts ||--o{ cart_items : contains
+  vendors ||--o{ products : sells
+  categories ||--o{ products : groups
+  categories ||--o{ categories : parent
+  products ||--|| inventory : stock
+  orders ||--o{ vendor_orders : &quot;split into&quot;
+  vendors ||--o{ vendor_orders : fulfils
+  vendor_orders ||--o{ order_items : contains
+  order_items ||--|| commissions : earns
+  orders ||--o{ payments : &quot;paid by&quot;
+  platforms ||--o{ platform_products : lists
+  canonical_products ||--o{ platform_products : &quot;matched to&quot;
+  platform_products ||--o{ product_prices : &quot;snapshots (per pincode)&quot;
+  platforms ||--o{ scrape_runs : audited
+  products }o--o| canonical_products : &quot;optional link&quot;</pre>
+<p><strong>Brief entity → table mapping:</strong> Users → <code>users</code> · Vendors → <code>vendors</code> · Products → <code>products</code> · Categories → <code>categories</code> · Inventory → <code>inventory</code> · Orders → <code>orders</code> (+ <code>vendor_orders</code>) · Order_Items → <code>order_items</code> · Payments → <code>payments</code> · Commissions → <code>commissions</code> · Product_Prices → <code>product_prices</code> · Platforms → <code>platforms</code>.</p>
+<p><strong>Design choices to note:</strong></p>
+<ul>
+<li>Money is <code>NUMERIC(12,2)</code>, never float.</li>
+<li><code>order_items</code> <strong>snapshot</strong> the name and price, and <code>commissions</code> snapshot the rate, so later edits never change past orders or payouts.</li>
+<li>Constraints: <code>CHECK (stock &gt;= 0)</code>, <code>CHECK (price &lt;= mrp)</code>, unique <code>(cart_id, product_id)</code> and unique <code>(order_id, vendor_id)</code>.</li>
+<li>Checkout locks inventory rows with <code>SELECT … FOR UPDATE</code> in product-id order. This prevents overselling (two buyers can't both get the last unit) and deadlocks.</li>
+<li><code>product_prices</code> is append-only. "Latest price" is a <code>DISTINCT ON</code> query over an index on <code>(platform_product_id, pincode, scraped_at)</code>.</li>
+</ul>
+<p><strong>Commission worked example</strong> (tested in <a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/backend/tests/test_cart_checkout.py"><code>test_cart_checkout.py</code></a>):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>₹</th>
+<th>FreshMart</th>
+<th>DailyNeeds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Items</td>
+<td>774.00</td>
+<td>366.00</td>
+</tr>
+<tr>
+<td>Commission (category 8%/6%; DailyNeeds override 7%)</td>
+<td>59.00</td>
+<td>25.62</td>
+</tr>
+<tr>
+<td>GST 18% on commission</td>
+<td>10.62</td>
+<td>4.61</td>
+</tr>
+<tr>
+<td><strong>Payout</strong></td>
+<td><strong>704.38</strong></td>
+<td><strong>335.77</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The order total is ₹1,140.00, and payout + commission + GST adds back exactly to each vendor's items total.</p>
+<hr />
+<h2 id="5-api">5. API</h2>
+<p>Interactive docs at <strong><code>/docs</code></strong> (Swagger) when the API is running. Full contract: <a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/docs/API_CONTRACT.md"><code>docs/API_CONTRACT.md</code></a>.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Endpoints (prefix <code>/api/v1</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auth</td>
+<td><code>POST /auth/register</code>, <code>/auth/register-vendor</code>, <code>/auth/login</code>, <code>GET /auth/me</code></td>
+</tr>
+<tr>
+<td>Catalog</td>
+<td><code>GET /categories</code>, <code>/products?q&amp;category&amp;min_price&amp;max_price&amp;in_stock&amp;sort&amp;page</code>, <code>/products/{slug}</code></td>
+</tr>
+<tr>
+<td>Cart / orders</td>
+<td><code>GET/POST /cart</code>, <code>PATCH/DELETE /cart/items/{id}</code>, <code>POST /checkout</code>, <code>GET /orders</code>, <code>/orders/{id}</code></td>
+</tr>
+<tr>
+<td>Vendor</td>
+<td><code>/vendor/me</code>, <code>/vendor/products</code> (CRUD), <code>PUT /vendor/products/{id}/inventory</code>, <code>/vendor/orders</code>, <code>PATCH /vendor/orders/{id}/status</code>, <code>/vendor/summary</code></td>
+</tr>
+<tr>
+<td>Admin</td>
+<td><code>/admin/vendors</code> (+ approve/reject), <code>/admin/categories</code> (CRUD), <code>/admin/products</code>, <code>/admin/orders</code>, <code>/admin/settlements</code> (+ mark-paid), <code>/admin/scrape-runs</code></td>
+</tr>
+<tr>
+<td>Compare</td>
+<td><code>GET /compare/search?q&amp;pincode&amp;sort&amp;in_stock_only&amp;platforms</code>, <code>/compare/products/{id}</code>, <code>/compare/platforms</code>, <code>/compare/pincodes</code></td>
+</tr>
+<tr>
+<td>Health</td>
+<td><code>GET /healthz</code>, <code>GET /readyz</code> (includes <code>data_freshness</code>, so a stopped scheduler is visible)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="6-run-it-locally">6. Run it locally</h2>
+<p><strong>Prerequisites:</strong> Docker, Python 3.11 with <a href="https://docs.astral.sh/uv/">uv</a>, Node 20+.</p>
+<pre><code class="language-bash"># 1. Database (Postgres 16 + pg_trgm on localhost:5433)
+docker compose up -d db
+
+# 2. Backend
+cd backend
+cp .env.example .env            # then set JWT_SECRET_KEY
+uv sync
+uv run alembic upgrade head
+uv run python -m app.seed       # demo accounts, vendors, products, first price refresh
+uv run uvicorn app.main:app --reload --port 8000     # http://localhost:8000/docs
+
+# 3. Frontend (new terminal)
+cd frontend
+cp .env.example .env.local      # NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+npm install
+npm run dev                     # http://localhost:3000
+</code></pre>
+<h3 id="demo-accounts-seed-data">Demo accounts (seed data)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Email</th>
+<th>Password</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Admin</td>
+<td>admin@demo.local</td>
+<td>Admin@123</td>
+</tr>
+<tr>
+<td>Vendor (approved)</td>
+<td>freshmart@demo.local</td>
+<td>Vendor@123</td>
+</tr>
+<tr>
+<td>Vendor (approved, 7% commission)</td>
+<td>dailyneeds@demo.local</td>
+<td>Vendor@123</td>
+</tr>
+<tr>
+<td>Vendor (pending approval)</td>
+<td>greenbasket@demo.local</td>
+<td>Vendor@123</td>
+</tr>
+<tr>
+<td>Customer</td>
+<td>customer@demo.local</td>
+<td>Customer@123</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are public demo credentials for seeded data only.</p>
+<hr />
+<h2 id="7-tests">7. Tests</h2>
+<pre><code class="language-bash">cd backend &amp;&amp; uv run pytest          # needs the Docker DB; uses database qcommerce_test
+cd frontend &amp;&amp; npm run test:e2e      # Playwright, against running servers on :3000 / :8000
+</code></pre>
+<p><strong>Backend:</strong></p>
+<ul>
+<li>auth and RBAC (401/403 boundaries, tampered/expired tokens),</li>
+<li>catalog filters,</li>
+<li>cart limits,</li>
+<li>checkout (exact commission maths, out-of-stock rollback, a <strong>concurrent last-unit purchase</strong>),</li>
+<li>vendor status transitions and stock restore,</li>
+<li>admin approval, categories and settlements,</li>
+<li>matcher (5 positive matches, 2 counter-examples),</li>
+<li>normaliser,</li>
+<li>pipeline (snapshots append, pincodes differ, blocked → circuit open, parse error → partial),</li>
+<li>fixture pagination, HTTP retry and backoff,</li>
+<li>compare API (lowest, stale, pincode),</li>
+<li>edge-case fuzzing: junk JSON never returns a raw 500.</li>
+</ul>
+<p><strong>Frontend:</strong> Playwright tests for every page and every role, including error and empty states and a 375 px mobile layout.</p>
+<hr />
+<h2 id="8-deployment">8. Deployment</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Where</th>
+<th>Config</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Database</td>
+<td>Supabase (Mumbai)</td>
+<td>Use the <strong>Session pooler</strong> URL (IPv4). <code>uv run python scripts/setup_supabase.py</code> asks for the DB password (hidden), then migrates and seeds.</td>
+</tr>
+<tr>
+<td>API</td>
+<td>Render (Docker, <a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/render.yaml"><code>render.yaml</code></a>)</td>
+<td><code>DATABASE_URL</code>, <code>JWT_SECRET_KEY</code>, <code>CORS_ORIGINS</code>, <code>SCHEDULER_ENABLED=false</code></td>
+</tr>
+<tr>
+<td>Web</td>
+<td>Vercel (root <code>frontend/</code>)</td>
+<td><code>NEXT_PUBLIC_API_URL=https://&lt;api&gt;/api/v1</code></td>
+</tr>
+<tr>
+<td>15-min refresh</td>
+<td>GitHub Actions <a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/github/workflows/refresh-prices.yml"><code>refresh-prices.yml</code></a></td>
+<td>Repository secret <code>DATABASE_URL</code>; optional variable <code>API_BASE_URL</code> to wake the API</td>
+</tr>
+</tbody>
+</table></div>
+<p>Why GitHub Actions for the cron:</p>
+<ul>
+<li>Render's free web service sleeps when idle, so an in-process timer would stop.</li>
+<li>The Action runs on schedule even then, logs every run, and has a "Run workflow" button for demos.</li>
+<li>GitHub may start scheduled runs a few minutes late. The UI's "updated N min ago" shows the true age of every price.</li>
+</ul>
+<p>Troubleshooting the refresh job (admins):</p>
+<ul>
+<li>Each run first runs <code>scripts/check_db_url.py</code>. It prints only the URL's shape (user, host, password length, flags for brackets, quotes or unencoded characters) and never the password, then names the problem: wrong password, unknown project ref, DNS or SSL.</li>
+<li><code>password authentication failed for user "postgres"</code> means the host and ref are right but the password is wrong. Reset it in Supabase, re-run <code>setup_supabase.py</code>, paste the new URL into the secret, and check that "Last updated" changed.</li>
+<li>Check a URL locally (hidden input): <code>cd backend; uv run python scripts/check_db_url.py</code></li>
+</ul>
+<h3 id="environment-variables-and-secrets">Environment variables and secrets</h3>
+<ul>
+<li>Every secret comes from the environment. Validation is by <code>pydantic-settings</code> (<a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/backend/app/core/config.py"><code>config.py</code></a>).</li>
+<li>Only <code>.env.example</code> files are committed.</li>
+<li><code>.gitignore</code> covers <code>.env*</code>, <code>env/</code>, <code>venv/</code>, keys and logs.</li>
+<li><a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/scripts/check_secrets.sh"><code>scripts/check_secrets.sh</code></a> runs before each push. It fails if a secret file name or a credential pattern (database URL with password, tokens, private keys) would be committed.</li>
+</ul>
+<hr />
+<h2 id="9-how-ai-was-used-task-4">9. How AI was used (Task 4)</h2>
+<p>Built with <strong>Claude Code</strong>, using a planner/executor split:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Model</th>
+<th>Work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Architecture review and validation</td>
+<td>Opus (4 agents in parallel)</td>
+<td>Reviewed the design docs against the brief, cross-checked the 3 docs for contradictions (found 16 issues, e.g. two names for the price table, 15 vs 30 min token lifetime), and cut the scope to fit one day</td>
+</tr>
+<tr>
+<td>Contracts</td>
+<td>Opus (main session)</td>
+<td>Wrote the DB models, auth, error format and <a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/docs/API_CONTRACT.md"><code>API_CONTRACT.md</code></a> <strong>first</strong>, so parallel builders couldn't drift apart</td>
+</tr>
+<tr>
+<td>Build</td>
+<td>Sonnet (3 agents in parallel)</td>
+<td>Marketplace API, comparator pipeline and Next.js frontend, each in its own files, each with its own test database</td>
+</tr>
+<tr>
+<td>QA</td>
+<td>Opus (2 agents in parallel)</td>
+<td>Edge-case tests for every endpoint, and Playwright tests for every page</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Debugging AI-generated code (real examples from this build):</strong></p>
+<ol>
+<li><strong>Missed refreshes after sleep.</strong> The generated scheduler had <code>misfire_grace_time=60</code>. After the laptop slept, a run that was 5 minutes late was silently skipped, so prices went 3+ hours stale. Found via <code>/readyz</code> <code>data_freshness</code>. Fixed with <code>misfire_grace_time=None</code> + <code>coalesce=True</code>, so a late run still happens once.</li>
+<li><strong>Commission rounding.</strong> The design doc rounded GST per line, which gave ₹10.63 instead of ₹10.62. Now it rounds <strong>once per vendor order</strong>, with a test that asserts payout + commission + GST = subtotal.</li>
+<li><strong>Matcher arithmetic.</strong> A review caught a design-doc example score of 0.838 that is really 0.788. The outcome was the same, but the number was fixed.</li>
+<li><strong>JWT hardening.</strong> The edge-case agent found that tokens without <code>sub</code>/<code>exp</code>, or with a non-numeric or overflowing <code>sub</code>, raised 500s. Now they're rejected with 401.</li>
+<li><strong>Double-click checkout created two orders.</strong> The generated checkout locked inventory rows but not the cart, so two simultaneous requests both read the same cart. A concurrency test caught it. Fixed by locking the cart row first (<code>SELECT … FOR UPDATE</code>), so the second request sees an empty cart. Two simultaneous cancels restoring stock twice was fixed the same way.</li>
+<li><strong>Spec conflicts.</strong> The cross-check found <code>/compare/search</code> vs <code>/comparator/search</code> and two refresh cadences (15 vs 360 min). One contract was chosen before any code was written.</li>
+</ol>
+<p>Every important part (checkout transaction, matcher, pipeline, auth) was reviewed and is explained in this README and in <a href="https://github.com/Rammanobi/quickcompare-marketplace/tree/main/architecture"><code>architecture/</code></a>.</p>
+<hr />
+<h2 id="10-production-design-explained-not-built-in-this-version">10. Production design (explained, not built in this version)</h2>
+<ul>
+<li>Celery + Redis workers with per-platform queues and a distributed rate limiter.</li>
+<li>Razorpay Route split payouts and webhooks, with idempotency keys.</li>
+<li>Stock reservation with an expiry sweeper.</li>
+<li>Refresh-token rotation in an httpOnly cookie.</li>
+<li>Ledger with T+7 settlement batches and TCS/TDS.</li>
+<li>Claude tie-breaker for ambiguous matches, and natural-language search.</li>
+<li>Dark-store clustering per pincode.</li>
+<li>Expo mobile app on the same API.</li>
+<li>Sentry and metrics.</li>
+</ul>
+</div>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+mermaid.initialize({startOnLoad:true,theme:dark?'dark':'default'});
+</script>
+</body></html>
