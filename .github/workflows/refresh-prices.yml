@@ -24,14 +24,20 @@ jobs:
       # Supabase: use the *Session pooler* connection string (IPv4); GitHub runners have no IPv6.
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       SCHEDULER_ENABLED: "false"
+      # uv picks Python itself. Passing python-version to setup-uv would also create and
+      # activate a venv at the repo root, which uv then ignores with a VIRTUAL_ENV mismatch
+      # warning because the project (and its .venv) lives in backend/.
+      UV_PYTHON: "3.11"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.11"
       - run: uv sync --frozen --no-dev
+      # --no-sync: use exactly the env synced above; a plain `uv run` would re-sync the
+      # default groups and install the dev tools (ruff, pytest) on every run.
+      - name: Check DATABASE_URL (prints only its shape, never the password)
+        run: uv run --no-sync python scripts/check_db_url.py
       - name: Run one refresh cycle
-        run: uv run python -m app.jobs.refresh
+        run: uv run --no-sync python -m app.jobs.refresh
       - name: Wake the API (free tier sleeps when idle)
         if: ${{ vars.API_BASE_URL != '' }}
         run: curl -fsS --max-time 60 "${{ vars.API_BASE_URL }}/readyz" || true
