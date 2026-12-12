@@ -2,6 +2,17 @@
 
 A quick-commerce **price comparator** (Blinkit, Zepto, Instamart, compared **per pincode**) and a **multi-vendor grocery marketplace** (customer, vendor, admin), sharing one FastAPI backend and one PostgreSQL database.
 
+## Live demo
+
+| What | URL |
+|---|---|
+| **Task 1**: price comparison (Blinkit / Zepto / Instamart) | https://quickcompare-marketplace.vercel.app/ |
+| **Task 2**: multi-vendor marketplace | https://quickcompare-marketplace.vercel.app/shop |
+| **Task 3**: REST API docs (Swagger) | https://quickcompare-api-production.up.railway.app/docs |
+| API health (app + database) | https://quickcompare-api-production.up.railway.app/readyz |
+
+Hosting: frontend on **Vercel**, API on **Railway** (Docker), database on **Supabase** (Mumbai), 15-minute price refresh on **GitHub Actions**. Demo accounts are listed under [Demo accounts](#demo-accounts-seed-data).
+
 | | |
 |---|---|
 | Frontend | Next.js (App Router) · TypeScript · Tailwind CSS |
@@ -44,7 +55,7 @@ A quick-commerce **price comparator** (Blinkit, Zepto, Instamart, compared **per
 ```mermaid
 flowchart LR
   U[Shopper / Vendor / Admin] -->|HTTPS| W[Next.js on Vercel]
-  W -->|REST /api/v1 + JWT| A[FastAPI on Render]
+  W -->|REST /api/v1 + JWT| A[FastAPI on Railway]
   A -->|SQL| D[(PostgreSQL · Supabase)]
   C[GitHub Actions cron<br/>every 15 min] -->|python -m app.jobs.refresh| P
   subgraph P[Collection pipeline]
@@ -242,7 +253,7 @@ stateDiagram-v2
 | Scheduling | APScheduler (local) · GitHub Actions cron (prod) | Free, logged, works while the free-tier API sleeps | — |
 | Auth | JWT + role dependencies | Same mechanism for web and a future mobile app | — |
 | AI tooling | Claude Code (Opus plans and reviews, Sonnet builds) | Task 4 | ✅ |
-| CI / hosting | GitHub Actions · Render · Vercel · Supabase | Free tiers, deploy from Git | partly |
+| CI / hosting | GitHub Actions · Railway · Vercel · Supabase | Free tiers, deploy from Git | yes |
 
 ---
 
@@ -375,7 +386,7 @@ cd frontend && npm run test:e2e      # Playwright, against running servers on :3
 | Piece | Where | Config |
 |---|---|---|
 | Database | Supabase (Mumbai) | Use the **Session pooler** URL (IPv4). `uv run python scripts/setup_supabase.py` asks for the DB password (hidden), then migrates and seeds. |
-| API | Render (Docker, [`render.yaml`](render.yaml)) | `DATABASE_URL`, `JWT_SECRET_KEY`, `CORS_ORIGINS`, `SCHEDULER_ENABLED=false` |
+| API | **Railway** (live, Docker, root `backend/`); Render also supported via [`render.yaml`](render.yaml) | `DATABASE_URL`, `JWT_SECRET_KEY`, `CORS_ORIGINS`, `SCHEDULER_ENABLED=false` |
 | Web | Vercel (root `frontend/`) | `NEXT_PUBLIC_API_URL=https://<api>/api/v1` |
 | 15-min refresh | GitHub Actions [`refresh-prices.yml`](.github/workflows/refresh-prices.yml) | Repository secret `DATABASE_URL`; optional variable `API_BASE_URL` to wake the API |
 

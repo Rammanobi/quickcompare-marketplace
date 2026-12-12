@@ -29,9 +29,37 @@ blockquote{margin:1em 0;padding:0 1em;color:var(--mut);border-left:4px solid var
 img{max-width:100%}hr{border:0;border-top:1px solid var(--bd);margin:2em 0}
 </style></head>
 <body><div class="layout">
-<nav class="toc"><details open><summary>Table of contents</summary><ul><li class="l2"><a href="#1-what-it-does">1. What it does</a></li><li class="l3"><a href="#task-1-price-comparison">Task 1: price comparison</a></li><li class="l3"><a href="#task-2-marketplace">Task 2: marketplace</a></li><li class="l3"><a href="#task-3-backend-and-database">Task 3: backend and database</a></li><li class="l2"><a href="#2-architecture">2. Architecture</a></li><li class="l2"><a href="#3-data-extraction-blinkit-zepto">3. Data extraction (Blinkit / Zepto)</a></li><li class="l3"><a href="#multiple-pincodes">Multiple pincodes</a></li><li class="l2"><a href="#3a-where-ai-fits-in-data-collection-design">3a. Where AI fits in data collection (design)</a></li><li class="l2"><a href="#3b-data-flows">3b. Data flows</a></li><li class="l3"><a href="#price-refresh-every-15-minutes">Price refresh (every 15 minutes)</a></li><li class="l3"><a href="#shopper-search">Shopper search</a></li><li class="l3"><a href="#checkout-one-database-transaction">Checkout (one database transaction)</a></li><li class="l3"><a href="#vendor-sub-order-lifecycle">Vendor sub-order lifecycle</a></li><li class="l2"><a href="#3c-tech-stack-and-why">3c. Tech stack and why</a></li><li class="l2"><a href="#4-data-model">4. Data model</a></li><li class="l2"><a href="#5-api">5. API</a></li><li class="l2"><a href="#6-run-it-locally">6. Run it locally</a></li><li class="l3"><a href="#demo-accounts-seed-data">Demo accounts (seed data)</a></li><li class="l2"><a href="#7-tests">7. Tests</a></li><li class="l2"><a href="#8-deployment">8. Deployment</a></li><li class="l3"><a href="#environment-variables-and-secrets">Environment variables and secrets</a></li><li class="l2"><a href="#9-how-ai-was-used-task-4">9. How AI was used (Task 4)</a></li><li class="l2"><a href="#10-production-design-explained-not-built-in-this-version">10. Production design (explained, not built in this version)</a></li></ul></details></nav>
+<nav class="toc"><details open><summary>Table of contents</summary><ul><li class="l2"><a href="#live-demo">Live demo</a></li><li class="l2"><a href="#1-what-it-does">1. What it does</a></li><li class="l3"><a href="#task-1-price-comparison">Task 1: price comparison</a></li><li class="l3"><a href="#task-2-marketplace">Task 2: marketplace</a></li><li class="l3"><a href="#task-3-backend-and-database">Task 3: backend and database</a></li><li class="l2"><a href="#2-architecture">2. Architecture</a></li><li class="l2"><a href="#3-data-extraction-blinkit-zepto">3. Data extraction (Blinkit / Zepto)</a></li><li class="l3"><a href="#multiple-pincodes">Multiple pincodes</a></li><li class="l2"><a href="#3a-where-ai-fits-in-data-collection-design">3a. Where AI fits in data collection (design)</a></li><li class="l2"><a href="#3b-data-flows">3b. Data flows</a></li><li class="l3"><a href="#price-refresh-every-15-minutes">Price refresh (every 15 minutes)</a></li><li class="l3"><a href="#shopper-search">Shopper search</a></li><li class="l3"><a href="#checkout-one-database-transaction">Checkout (one database transaction)</a></li><li class="l3"><a href="#vendor-sub-order-lifecycle">Vendor sub-order lifecycle</a></li><li class="l2"><a href="#3c-tech-stack-and-why">3c. Tech stack and why</a></li><li class="l2"><a href="#4-data-model">4. Data model</a></li><li class="l2"><a href="#5-api">5. API</a></li><li class="l2"><a href="#6-run-it-locally">6. Run it locally</a></li><li class="l3"><a href="#demo-accounts-seed-data">Demo accounts (seed data)</a></li><li class="l2"><a href="#7-tests">7. Tests</a></li><li class="l2"><a href="#8-deployment">8. Deployment</a></li><li class="l3"><a href="#environment-variables-and-secrets">Environment variables and secrets</a></li><li class="l2"><a href="#9-how-ai-was-used-task-4">9. How AI was used (Task 4)</a></li><li class="l2"><a href="#10-production-design-explained-not-built-in-this-version">10. Production design (explained, not built in this version)</a></li></ul></details></nav>
 <h1 id="quickcompare-marketplace">QuickCompare + Marketplace</h1>
 <p>A quick-commerce <strong>price comparator</strong> (Blinkit, Zepto, Instamart, compared <strong>per pincode</strong>) and a <strong>multi-vendor grocery marketplace</strong> (customer, vendor, admin), sharing one FastAPI backend and one PostgreSQL database.</p>
+<h2 id="live-demo">Live demo</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Task 1</strong>: price comparison (Blinkit / Zepto / Instamart)</td>
+<td>https://quickcompare-marketplace.vercel.app/</td>
+</tr>
+<tr>
+<td><strong>Task 2</strong>: multi-vendor marketplace</td>
+<td>https://quickcompare-marketplace.vercel.app/shop</td>
+</tr>
+<tr>
+<td><strong>Task 3</strong>: REST API docs (Swagger)</td>
+<td>https://quickcompare-api-production.up.railway.app/docs</td>
+</tr>
+<tr>
+<td>API health (app + database)</td>
+<td>https://quickcompare-api-production.up.railway.app/readyz</td>
+</tr>
+</tbody>
+</table></div>
+<p>Hosting: frontend on <strong>Vercel</strong>, API on <strong>Railway</strong> (Docker), database on <strong>Supabase</strong> (Mumbai), 15-minute price refresh on <strong>GitHub Actions</strong>. Demo accounts are listed under <a href="#demo-accounts-seed-data">Demo accounts</a>.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -101,7 +129,7 @@ img{max-width:100%}hr{border:0;border-top:1px solid var(--bd);margin:2em 0}
 <h2 id="2-architecture">2. Architecture</h2>
 <pre class="mermaid">flowchart LR
   U[Shopper / Vendor / Admin] --&gt;|HTTPS| W[Next.js on Vercel]
-  W --&gt;|REST /api/v1 + JWT| A[FastAPI on Render]
+  W --&gt;|REST /api/v1 + JWT| A[FastAPI on Railway]
   A --&gt;|SQL| D[(PostgreSQL · Supabase)]
   C[GitHub Actions cron&lt;br/&gt;every 15 min] --&gt;|python -m app.jobs.refresh| P
   subgraph P[Collection pipeline]
@@ -398,9 +426,9 @@ img{max-width:100%}hr{border:0;border-top:1px solid var(--bd);margin:2em 0}
 </tr>
 <tr>
 <td>CI / hosting</td>
-<td>GitHub Actions · Render · Vercel · Supabase</td>
+<td>GitHub Actions · Railway · Vercel · Supabase</td>
 <td>Free tiers, deploy from Git</td>
-<td>partly</td>
+<td>yes</td>
 </tr>
 </tbody>
 </table></div>
@@ -605,7 +633,7 @@ cd frontend &amp;&amp; npm run test:e2e      # Playwright, against running serve
 </tr>
 <tr>
 <td>API</td>
-<td>Render (Docker, <a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/render.yaml"><code>render.yaml</code></a>)</td>
+<td><strong>Railway</strong> (live, Docker, root <code>backend/</code>); Render also supported via <a href="https://github.com/Rammanobi/quickcompare-marketplace/blob/main/render.yaml"><code>render.yaml</code></a></td>
 <td><code>DATABASE_URL</code>, <code>JWT_SECRET_KEY</code>, <code>CORS_ORIGINS</code>, <code>SCHEDULER_ENABLED=false</code></td>
 </tr>
 <tr>
