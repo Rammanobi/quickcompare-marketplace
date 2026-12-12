@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.comparator import policy, seed_data
@@ -36,6 +36,9 @@ log = logging.getLogger(__name__)
 
 SAMPLES_DIR = Path(__file__).resolve().parents[2] / "var" / "samples"
 _cycle_lock = threading.Lock()
+# Cross-process guard: the API's scheduler and the GitHub Actions job may both fire.
+# A Postgres advisory lock lets only one cycle run at a time across every process.
+_ADVISORY_KEY = 7_401_015
 
 
 def default_adapters() -> list[SourceAdapter]:
@@ -202,7 +205,17 @@ def run_refresh_cycle(
     if not _cycle_lock.acquire(blocking=False):
         log.info("a refresh cycle is already running; skipping")
         return []
+    lock_conn = None
     try:
+        with session_factory() as probe:
+            bind = probe.get_bind()
+        if bind.dialect.name == "postgresql":
+            lock_conn = bind.connect()
+            got = lock_conn.execute(text("select pg_try_advisory_lock(:k)"),
+                                    {"k": _ADVISORY_KEY}).scalar()
+            if not got:
+                log.info("another process is running a refresh cycle; skipping")
+                return []
         run_ids: list[int] = []
         with session_factory() as db:
             platforms = ensure_platforms(db)
@@ -215,4 +228,9 @@ def run_refresh_cycle(
                 run_ids.append(run.id)
         return run_ids
     finally:
+        if lock_conn is not None:
+            try:
+                lock_conn.execute(text("select pg_advisory_unlock(:k)"), {"k": _ADVISORY_KEY})
+            finally:
+                lock_conn.close()
         _cycle_lock.release()

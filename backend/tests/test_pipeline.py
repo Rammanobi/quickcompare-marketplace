@@ -291,3 +291,19 @@ def test_public_json_blocked_on_403_and_on_exhausted_429_and_challenge():
 def test_public_json_is_disabled_by_default():
     assert PublicJsonAdapter.enabled_by_default is False
     assert not policy.allows("zepto", PublicJsonAdapter.mode)
+
+
+def test_cycle_skips_while_another_process_holds_the_lock(db):
+    """The API scheduler and the GitHub Actions job must never run a cycle at the same time."""
+    from sqlalchemy import text
+
+    from app.comparator.pipeline import _ADVISORY_KEY
+    from app.db import engine
+
+    with engine.connect() as other:
+        assert other.execute(text("select pg_try_advisory_lock(:k)"), {"k": _ADVISORY_KEY}).scalar()
+        try:
+            assert cycle() == []
+        finally:
+            other.execute(text("select pg_advisory_unlock(:k)"), {"k": _ADVISORY_KEY})
+    assert cycle() != []  # lock released: the next cycle runs
