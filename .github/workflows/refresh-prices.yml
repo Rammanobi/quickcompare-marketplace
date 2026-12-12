@@ -5,7 +5,8 @@ name: Refresh prices
 # and "stale" badges show the real age of every price, so a late run is visible, not hidden.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # Odd minutes: GitHub delays or drops runs at busy marks like :00 and :15.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch: {}
 
 concurrency:
