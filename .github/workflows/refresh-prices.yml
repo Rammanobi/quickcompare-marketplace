@@ -1,0 +1,37 @@
+name: Refresh prices
+
+# Runs one comparator refresh cycle every 15 minutes against the production database.
+# GitHub may start scheduled runs a few minutes late under load; the UI's "last updated"
+# and "stale" badges show the real age of every price, so a late run is visible, not hidden.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: refresh-prices
+  cancel-in-progress: false # never run two cycles at once
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: production
+      # Supabase: use the *Session pooler* connection string (IPv4); GitHub runners have no IPv6.
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SCHEDULER_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --frozen --no-dev
+      - name: Run one refresh cycle
+        run: uv run python -m app.jobs.refresh
+      - name: Wake the API (free tier sleeps when idle)
+        if: ${{ vars.API_BASE_URL != '' }}
+        run: curl -fsS --max-time 60 "${{ vars.API_BASE_URL }}/readyz" || true
