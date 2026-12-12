@@ -384,6 +384,11 @@ Why GitHub Actions for the cron:
 - The Action runs on schedule even then, logs every run, and has a "Run workflow" button for demos.
 - GitHub may start scheduled runs a few minutes late. The UI's "updated N min ago" shows the true age of every price.
 
+Troubleshooting the refresh job (admins):
+- Each run first runs `scripts/check_db_url.py`. It prints only the URL's shape (user, host, password length, flags for brackets, quotes or unencoded characters) and never the password, then names the problem: wrong password, unknown project ref, DNS or SSL.
+- `password authentication failed for user "postgres"` means the host and ref are right but the password is wrong. Reset it in Supabase, re-run `setup_supabase.py`, paste the new URL into the secret, and check that "Last updated" changed.
+- Check a URL locally (hidden input): `cd backend; uv run python scripts/check_db_url.py`
+
 ### Environment variables and secrets
 - Every secret comes from the environment. Validation is by `pydantic-settings` ([`config.py`](backend/app/core/config.py)).
 - Only `.env.example` files are committed.
