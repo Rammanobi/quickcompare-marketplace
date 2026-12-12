@@ -5,8 +5,21 @@ Every secret is read from the environment; nothing secret is committed. See .env
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def clean_database_url(value: str) -> str:
+    """Undo common copy-paste damage to a URL stored in a CI secret or .env file.
+
+    Strips surrounding whitespace (a trailing CR/LF otherwise ends up inside the last query
+    value, e.g. sslmode='require\\r') and one pair of matching surrounding quotes (which make
+    SQLAlchemy reject the URL). The URL itself, password included, is never changed.
+    """
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        value = value[1:-1].strip()
+    return value
 
 
 class Settings(BaseSettings):
@@ -34,6 +47,11 @@ class Settings(BaseSettings):
     # Marketplace money rules
     gst_on_commission_pct: float = 18.0
     default_commission_pct: float = 8.0
+
+    @field_validator("database_url")
+    @classmethod
+    def _clean_database_url(cls, v: str) -> str:
+        return clean_database_url(v)
 
     @property
     def cors_origin_list(self) -> list[str]:
